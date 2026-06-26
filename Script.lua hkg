@@ -1,0 +1,330 @@
+--[[
+    VŨ HUB — BOM V2 INTERFACE EDITION
+    Phong cách thiết kế: Thanh Sidebar bên trái, phân chia Tabs chuyên nghiệp, hiệu ứng Neon mượt mà.
+]]
+
+local ScreenGui = Instance.new("ScreenGui", game:GetService("CoreGui"))
+local Players = game:GetService("Players")
+local lp = Players.LocalPlayer
+local tweenService = game:GetService("TweenService")
+local runService = game:GetService("RunService")
+local uis = game:GetService("UserInputService")
+
+local walkSpeedValue = 16
+local noclipEnabled = false
+local isBaying = false
+local autoKillEnemies = false
+local currentTween = nil
+local activeTab = "Main"
+
+local function Round(obj, r)
+    local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, r or 6); c.Parent = obj
+end
+
+local function AddStroke(obj, color, thickness)
+    local s = Instance.new("UIStroke"); s.Color = color; s.Thickness = thickness or 1; s.Parent = obj
+end
+
+-- --- 1. NÚT MỞ MENU (ICON TRÒN LOGO VŨ HUB) ---
+local ToggleBtn = Instance.new("TextButton", ScreenGui)
+ToggleBtn.Size = UDim2.new(0, 50, 0, 50)
+ToggleBtn.Position = UDim2.new(0, 15, 0.4, 0)
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 22)
+ToggleBtn.Text = "V"
+ToggleBtn.TextColor3 = Color3.fromRGB(0, 255, 204)
+ToggleBtn.TextSize = 22
+ToggleBtn.Font = Enum.Font.GothamBold
+ToggleBtn.ZIndex = 10
+Round(ToggleBtn, 100)
+AddStroke(ToggleBtn, Color3.fromRGB(0, 255, 204), 1.5)
+
+-- --- 2. KHUNG CHÍNH CHUẨN BOM V2 ---
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0, 440, 0, 280)
+MainFrame.Position = UDim2.new(0.5, -220, 0.5, -140)
+MainFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+MainFrame.ClipsDescendants = true
+Round(MainFrame, 8)
+AddStroke(MainFrame, Color3.fromRGB(25, 25, 35), 1)
+
+-- Hệ thống kéo thả mượt mà của BOM Hub
+local dragging, dragInput, dragStart, startPos
+MainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true; dragStart = input.Position; startPos = MainFrame.Position
+        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
+    end
+end)
+MainFrame.InputChanged:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end end)
+uis.InputChanged:Connect(function(input) if input == dragInput and dragging then local delta = input.Position - dragStart; MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y) end end)
+
+-- --- 3. THANH SIDEBAR TRÁI (CHỨA TABS) ---
+local Sidebar = Instance.new("Frame", MainFrame)
+Sidebar.Size = UDim2.new(0, 110, 1, 0)
+Sidebar.BackgroundColor3 = Color3.fromRGB(14, 14, 20)
+
+local HubTitle = Instance.new("TextLabel", Sidebar)
+HubTitle.Size = UDim2.new(1, 0, 0, 40)
+HubTitle.Text = "BOM V2 / VU"
+HubTitle.TextColor3 = Color3.fromRGB(0, 255, 204)
+HubTitle.Font = Enum.Font.GothamBold
+HubTitle.TextSize = 14
+HubTitle.BackgroundTransparency = 1
+
+local TabContainer = Instance.new("Frame", Sidebar)
+TabContainer.Size = UDim2.new(1, 0, 1, -40)
+TabContainer.Position = UDim2.new(0, 0, 0, 40)
+TabContainer.BackgroundTransparency = 1
+
+local TabListLayout = Instance.new("UIListLayout", TabContainer)
+TabListLayout.Padding = UDim.new(0, 4)
+TabListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+-- --- 4. KHUNG CHỨA NỘI DUNG PHẢI ---
+local ContentFrame = Instance.new("Frame", MainFrame)
+ContentFrame.Size = UDim2.new(1, -125, 1, -15)
+ContentFrame.Position = UDim2.new(0, 120, 0, 10)
+ContentFrame.BackgroundTransparency = 1
+
+local Tabs = {}
+local function CreateTabSpace(name)
+    local sc = Instance.new("ScrollingFrame", ContentFrame)
+    sc.Size = UDim2.new(1, 0, 1, 0)
+    sc.BackgroundTransparency = 1
+    sc.ScrollBarThickness = 2
+    sc.ScrollBarImageColor3 = Color3.fromRGB(0, 255, 204)
+    sc.CanvasSize = UDim2.new(0, 0, 0, 400)
+    sc.Visible = false
+    
+    local list = Instance.new("UIListLayout", sc)
+    list.Padding = UDim.new(0, 6)
+    
+    Tabs[name] = sc
+    return sc
+end
+
+local MainSpace = CreateTabSpace("Main")
+local PlayerSpace = CreateTabSpace("Player")
+
+-- --- 5. TẠO NÚT CHUYỂN TAB TRÊN SIDEBAR ---
+local function CreateTabButton(name)
+    local btn = Instance.new("TextButton", TabContainer)
+    btn.Size = UDim2.new(0, 100, 0, 32)
+    btn.BackgroundColor3 = Color3.fromRGB(18, 18, 26)
+    btn.Text = name
+    btn.TextColor3 = Color3.fromRGB(150, 150, 160)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 11
+    Round(btn, 4)
+    
+    btn.Activated:Connect(function()
+        for tName, space in pairs(Tabs) do
+            space.Visible = (tName == name)
+        end
+        activeTab = name
+    end)
+    return btn
+end
+
+local mainTabBtn = CreateTabButton("Main")
+local playerTabBtn = CreateTabButton("Player")
+Tabs["Main"].Visible = true -- Mặc định mở tab chính
+
+-- --- 6. HÀM TẠO CÁC PHẦN TỬ TRONG TAB (BUTTON & TOGGLE) ---
+local function CreateButton(parentTab, text, callback)
+    local btn = Instance.new("TextButton", Tabs[parentTab])
+    btn.Size = UDim2.new(1, -4, 0, 36)
+    btn.BackgroundColor3 = Color3.fromRGB(16, 16, 24)
+    btn.Text = "  " .. text
+    btn.TextColor3 = Color3.fromRGB(220, 220, 225)
+    btn.Font = Enum.Font.GothamMedium
+    btn.TextSize = 11
+    btn.TextXAlignment = Enum.TextXAlignment.Left
+    Round(btn, 4)
+    AddStroke(btn, Color3.fromRGB(24, 24, 34), 1)
+    
+    btn.Activated:Connect(function() callback(btn) end)
+    return btn
+end
+
+local function CreateToggle(parentTab, text, default, callback)
+    local frame = Instance.new("Frame", Tabs[parentTab])
+    frame.Size = UDim2.new(1, -4, 0, 36)
+    frame.BackgroundColor3 = Color3.fromRGB(16, 16, 24)
+    Round(frame, 4)
+    AddStroke(frame, Color3.fromRGB(24, 24, 34), 1)
+    
+    local label = Instance.new("TextLabel", frame)
+    label.Size = UDim2.new(0.7, 0, 1, 0)
+    label.Position = UDim2.new(0, 10, 0, 0)
+    label.Text = text
+    label.TextColor3 = Color3.fromRGB(220, 220, 225)
+    label.Font = Enum.Font.GothamMedium
+    label.TextSize = 11
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.BackgroundTransparency = 1
+    
+    local indicator = Instance.new("TextButton", frame)
+    indicator.Size = UDim2.new(0, 34, 0, 18)
+    indicator.Position = UDim2.new(1, -44, 0.5, -9)
+    indicator.BackgroundColor3 = default and Color3.fromRGB(0, 255, 204) or Color3.fromRGB(30, 30, 40)
+    indicator.Text = ""
+    Round(indicator, 10)
+    
+    local state = default
+    indicator.Activated:Connect(function()
+        state = not state
+        indicator.BackgroundColor3 = state and Color3.fromRGB(0, 255, 204) or Color3.fromRGB(30, 30, 40)
+        callback(state)
+    end)
+end
+
+-- --- 7. ĐỘNG CƠ TELEPORT & QUÉT VẬT PHẨM ---
+local function BayToiLayDo(targetPart)
+    local char = lp.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    
+    if currentTween then currentTween:Cancel() end
+    isBaying = true
+    
+    local targetCFrame = targetPart.CFrame * CFrame.new(0, 3.2, 0)
+    local distance = (root.Position - targetCFrame.Position).Magnitude
+    local speed = 88 
+    local duration = distance / speed
+    
+    local oldNoclip = noclipEnabled
+    noclipEnabled = true
+    
+    local tweenInfo = TweenInfo.new(duration, Enum.EasingStyle.Linear)
+    currentTween = tweenService:Create(root, tweenInfo, {CFrame = targetCFrame})
+    currentTween:Play()
+    
+    currentTween.Completed:Connect(function(playbackState)
+        if playbackState == Enum.PlaybackState.Completed then
+            noclipEnabled = false
+            root.Velocity = Vector3.new(0, 0, 0)
+            task.wait(0.04)
+            
+            local prompt = targetPart:FindFirstChildOfClass("ProximityPrompt") or targetPart.Parent:FindFirstChildOfClass("ProximityPrompt")
+            if prompt and fireproximityprompt then fireproximityprompt(prompt) end
+            
+            task.wait(0.08)
+            noclipEnabled = oldNoclip
+            isBaying = false
+            currentTween = nil
+        end
+    end)
+end
+
+local function QuetVatPhamSieuCap(danhSachTuKhoa)
+    if currentTween then currentTween:Cancel() end
+    isBaying = false
+    local found = false
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        local checkName = obj.Name:lower()
+        local matches = false
+        for _, word in ipairs(danhSachTuKhoa) do
+            if checkName:match(word) then matches = true; break end
+        end
+        if obj:IsA("ProximityPrompt") then
+            local oText = obj.ObjectText:lower()
+            local aText = obj.ActionText:lower()
+            for _, word in ipairs(danhSachTuKhoa) do
+                if oText:match(word) or aText:match(word) or (obj.Parent and obj.Parent.Name:lower():match(word)) then matches = true; break end
+            end
+        end
+        if matches then
+            if obj:IsA("ProximityPrompt") and obj.Parent:IsA("BasePart") then BayToiLayDo(obj.Parent); found = true; break
+            elseif obj:IsA("BasePart") and not obj:IsDescendantOf(lp.Character) then BayToiLayDo(obj); found = true; break
+            elseif obj:IsA("Model") and obj:FindFirstChildOfClass("BasePart") then BayToiLayDo(obj:FindFirstChildOfClass("BasePart")); found = true; break end
+        end
+    end
+end
+
+-- --- 8. TỰ ĐỘNG DIỆT QUÁI ---
+task.spawn(function()
+    while task.wait(0.2) do
+        if autoKillEnemies and not isBaying then
+            local char = lp.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            local weapon = char and (char:FindFirstChildOfClass("Tool") or lp.Backpack:FindFirstChildOfClass("Tool"))
+            if root then
+                local targetMonster = nil
+                local minDistance = math.huge
+                for _, v in ipairs(workspace:GetDescendants()) do
+                    if v:IsA("Humanoid") and v.Parent and v.Parent ~= char and not Players:GetPlayerFromCharacter(v.Parent) then
+                        local mRoot = v.Parent:FindFirstChild("HumanoidRootPart") or v.Parent:FindFirstChildOfClass("BasePart")
+                        if mRoot and v.Health > 0 then
+                            local dist = (root.Position - mRoot.Position).Magnitude
+                            if dist < minDistance then minDistance = dist; targetMonster = mRoot end
+                        end
+                    end
+                end
+                if targetMonster then
+                    if weapon and weapon.Parent == lp.Backpack then weapon.Parent = char end
+                    noclipEnabled = true
+                    root.CFrame = targetMonster.CFrame * CFrame.new(0, 0.5, 3.2)
+                    if weapon and weapon:IsA("Tool") then weapon:Activate() end
+                end
+            end
+        end
+    end
+end)
+
+-- --- 9. CÀI ĐẶT CÁC NÚT CHỨC NĂNG ---
+-- [TAB 1: MAIN FUNCTION]
+CreateButton("Main", "🏪 Bay Đến Cửa Hàng (Shop)", function()
+    QuetVatPhamSieuCap({"shop", "store", "buy", "merchant", "cửa hàng", "cua hang", "npc"})
+end)
+
+CreateButton("Main", "🔫 Bay Đến Lấy Súng Thần Tốc", function()
+    QuetVatPhamSieuCap({"gun", "pistol", "shotgun", "rifle", "weapon", "súng", "sung"})
+end)
+
+CreateButton("Main", "💵 Tự Động Gom Tiền Toàn Map", function()
+    QuetVatPhamSieuCap({"cash", "money", "dollar", "coin", "tiền", "tien", "gold"})
+end)
+
+CreateToggle("Main", "⚔️ Auto Diệt Quái (GEFs)", false, function(state)
+    autoKillEnemies = state
+end)
+
+local Items = {
+    {d = "🔦 Đèn Pin (Flashlight)", c = {"light", "flashlight"}},
+    {d = "🔑 Chìa Khóa (Key)", c = {"key"}},
+    {d = "🔋 Cục Pin (Battery)", c = {"bat", "battery"}},
+    {d = "🧪 Túi Máu / Y Tế", c = {"med", "kit", "heal"}},
+    {d = "🍔 Đồ Ăn / Thức Uống", c = {"food", "drink", "water"}}
+}
+for _, item in ipairs(Items) do
+    CreateButton("Main", "🎁 Nhặt: " .. item.d, function() QuetVatPhamSieuCap(item.c) end)
+end
+
+-- [TAB 2: PLAYER ADJUST]
+CreateButton("Player", "⚡ Tốc Độ Chạy (Bấm Đổi Vận Tốc)", function(btn)
+    if walkSpeedValue == 16 then walkSpeedValue = 42
+    elseif walkSpeedValue == 42 then walkSpeedValue = 85
+    else walkSpeedValue = 16 end
+    btn.Text = "  ⚡ Tốc Độ Chạy: " .. tostring(walkSpeedValue)
+end)
+
+CreateToggle("Player", "🧱 Bật Xuyên Tường (Noclip)", false, function(state)
+    noclipEnabled = state
+end)
+
+-- Đóng mở Menu
+ToggleBtn.Activated:Connect(function() MainFrame.Visible = not MainFrame.Visible end)
+
+runService.Heartbeat:Connect(function()
+    local char = lp.Character
+    if char then
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum and not isBaying and not autoKillEnemies then hum.WalkSpeed = walkSpeedValue end
+        if noclipEnabled or autoKillEnemies then
+            for _, part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then part.CanCollide = false end
+            end
+        end
+    end
+end)
